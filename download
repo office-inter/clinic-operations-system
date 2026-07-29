@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>نظام إدارة العمليات</title>
+<style>
+  :root{
+    --primary:#0f766e;--primary-dark:#0b5a54;--primary-light:#e6f5f3;--accent:#c2410c;
+    --bg:#f4f7f7;--card:#ffffff;--text:#1f2937;--muted:#6b7280;--border:#e2e8e8;
+    --danger:#dc2626;--success:#15803d;--radius:12px;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:'Tahoma','Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+  #app{min-height:100vh;display:flex;flex-direction:column;}
+  .login-wrap{flex:1;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--primary) 0%,var(--primary-dark) 100%);padding:20px;}
+  .login-card{background:var(--card);border-radius:var(--radius);padding:36px 32px;width:100%;max-width:400px;box-shadow:0 20px 50px rgba(0,0,0,.25);}
+  .login-card h1{margin:0 0 6px;font-size:22px;color:var(--primary-dark);text-align:center;}
+  .login-card p.sub{text-align:center;color:var(--muted);margin:0 0 24px;font-size:13px;}
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:13px;margin-bottom:6px;color:var(--muted);font-weight:600;}
+  .field input, .field select, .field textarea{width:100%;padding:11px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;font-family:inherit;background:#fafafa;}
+  .field input:focus, .field select:focus, .field textarea:focus{outline:none;border-color:var(--primary);background:#fff;}
+  .btn-main{width:100%;padding:13px;border:none;border-radius:8px;background:var(--primary);color:#fff;font-size:15px;font-weight:700;cursor:pointer;}
+  .btn-main:hover{background:var(--primary-dark);}
+  .error-msg{color:var(--danger);font-size:13px;text-align:center;margin-top:10px;min-height:16px;}
+  .topbar{background:var(--card);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:20;}
+  .topbar .brand{display:flex;align-items:center;gap:10px;}
+  .brand .logo{width:38px;height:38px;border-radius:9px;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;}
+  .brand .dept-name{font-weight:800;font-size:16px;color:var(--primary-dark);}
+  .brand .dept-sub{font-size:11px;color:var(--muted);}
+  .top-actions{display:flex;align-items:center;gap:10px;}
+  .bell-wrap{position:relative;}
+  .bell-btn{width:40px;height:40px;border-radius:50%;border:1.5px solid var(--border);background:#fff;font-size:18px;cursor:pointer;}
+  .bell-badge{position:absolute;top:-4px;left:-4px;background:var(--accent);color:#fff;font-size:10px;font-weight:800;min-width:18px;height:18px;border-radius:9px;display:flex;align-items:center;justify-content:center;padding:0 4px;}
+  .logout-btn{background:#fff;border:1.5px solid var(--border);border-radius:8px;padding:8px 14px;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);}
+  .logout-btn:hover{border-color:var(--danger);color:var(--danger);}
+  .notif-panel{position:absolute;top:48px;left:0;width:320px;max-height:400px;overflow-y:auto;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:0 12px 30px rgba(0,0,0,.15);display:none;z-index:30;}
+  .notif-panel.open{display:block;}
+  .notif-item{padding:12px 14px;border-bottom:1px solid var(--border);font-size:13px;}
+  .notif-item .t{font-weight:700;margin-bottom:3px;}
+  .notif-item .d{color:var(--muted);font-size:11px;}
+  .main-wrap{flex:1;padding:24px;max-width:1000px;margin:0 auto;width:100%;}
+  .card{background:var(--card);border-radius:var(--radius);border:1px solid var(--border);padding:24px;margin-bottom:20px;}
+  .card h2{margin:0 0 18px;font-size:18px;color:var(--primary-dark);}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  @media(max-width:640px){.grid2{grid-template-columns:1fr;}}
+  .toast{position:fixed;bottom:24px;left:24px;background:var(--primary-dark);color:#fff;padding:14px 18px;border-radius:10px;box-shadow:0 10px 25px rgba(0,0,0,.25);font-size:14px;z-index:100;max-width:320px;}
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th,td{padding:10px 8px;text-align:right;border-bottom:1px solid var(--border);}
+  th{color:var(--muted);font-weight:700;font-size:12px;}
+  .badge{padding:3px 9px;border-radius:20px;font-size:11px;font-weight:700;}
+  .badge.paid,.badge.confirmed{background:#dcfce7;color:var(--success);}
+  .badge.unpaid,.badge.cancelled{background:#fee2e2;color:var(--danger);}
+  .badge.partial,.badge.postponed{background:#fef3c7;color:#92400e;}
+  .badge.pending{background:#e5e7eb;color:#374151;}
+  .search-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px;}
+  @media(max-width:760px){.search-grid{grid-template-columns:1fr 1fr;}}
+  .search-grid .field{margin-bottom:0;}
+  .search-grid label{font-size:11px;}
+  .empty-state,.loading{text-align:center;color:var(--muted);padding:30px 10px;font-size:14px;}
+  .action-btn{border:1.5px solid var(--border);background:#fff;border-radius:7px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;margin-inline-end:4px;}
+  .action-btn.primary{border-color:var(--primary);color:var(--primary-dark);}
+  .action-btn.warn{border-color:#d97706;color:#b45309;}
+  .action-btn.danger{border-color:var(--danger);color:var(--danger);}
+  .modal-overlay{position:fixed;inset:0;background:rgba(15,23,22,.5);display:none;align-items:center;justify-content:center;z-index:200;padding:16px;}
+  .modal-overlay.open{display:flex;}
+  .modal-box{background:#fff;border-radius:var(--radius);padding:24px;width:100%;max-width:440px;max-height:90vh;overflow-y:auto;}
+  .modal-box h3{margin:0 0 16px;font-size:17px;color:var(--primary-dark);}
+  .modal-actions{display:flex;gap:8px;margin-top:16px;}
+  .modal-actions>*{flex:1;}
+  .btn-secondary{padding:13px;border:1.5px solid var(--border);border-radius:8px;background:#fff;color:var(--muted);font-weight:700;cursor:pointer;}
+  .tabs{display:flex;gap:6px;margin-bottom:20px;border-bottom:1px solid var(--border);flex-wrap:wrap;}
+  .tab-btn{padding:10px 16px;border:none;background:none;cursor:pointer;font-size:13px;font-weight:700;color:var(--muted);border-bottom:3px solid transparent;margin-bottom:-1px;}
+  .tab-btn.active{color:var(--primary-dark);border-bottom-color:var(--primary);}
+  .stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px;}
+  @media(max-width:700px){.stat-grid{grid-template-columns:1fr 1fr;}}
+  .stat-card{background:var(--primary-light);border-radius:10px;padding:16px;text-align:center;}
+  .stat-card .num{font-size:22px;font-weight:800;color:var(--primary-dark);}
+  .stat-card .lbl{font-size:11px;color:var(--muted);margin-top:4px;}
+  .period-controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;}
+  @media print{ .topbar,.tabs,.period-controls,.action-btn,.search-grid,.no-print{display:none !important;} .main-wrap{padding:0;max-width:100%;} .card{border:none;} }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="modal-overlay" id="modalOverlay"><div class="modal-box" id="modalBox"></div></div>
+<script>
+const DEPTS = {
+  admin:{name:'الإدارة',icon:'⬛'}, clinic:{name:'العيادة',icon:'🩺'},
+  accounts:{name:'الحسابات',icon:'💰'}, or:{name:'صالة العمليات',icon:'🏥'}, lab:{name:'مختبر الأجنة',icon:'🧬'},
+};
+let state = { user: null };
+
+/* ============== طبقة الاتصال بالـ API ============== */
+async function api(method, url, body){
+  const res = await fetch(url, {
+    method, headers: {'Content-Type':'application/json'},
+    credentials:'same-origin', body: body ? JSON.stringify(body) : undefined,
+  });
+  let data = null;
+  try{ data = await res.json(); }catch(e){}
+  if(!res.ok) throw new Error((data && data.error) || 'حدث خطأ غير متوقع');
+  return data;
+}
+
+function todayStr(){ return new Date().toISOString().slice(0,10); }
+function fmtDateTime(iso){ const d = new Date(iso); return d.toLocaleDateString('ar-EG')+' '+d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}); }
+function showToast(msg){
+  const t = document.createElement('div'); t.className='toast'; t.textContent='🔔 '+msg;
+  document.body.appendChild(t); setTimeout(()=>t.remove(), 4500);
+}
+function openModal(html){ document.getElementById('modalBox').innerHTML = html; document.getElementById('modalOverlay').classList.add('open'); }
+function closeModal(){ document.getElementById('modalOverlay').classList.remove('open'); document.getElementById('modalBox').innerHTML=''; }
+document.getElementById('modalOverlay').addEventListener('click', e=>{ if(e.target.id==='modalOverlay') closeModal(); });
+
+/* ============== شريط البحث الموحّد (4 حقول) ============== */
+function renderSearchBar(){
+  return `<div class="search-grid">
+    <div class="field"><label>اسم المريضة</label><input id="sf_f" placeholder="ابحث باسم المريضة"></div>
+    <div class="field"><label>اسم المريض</label><input id="sf_m" placeholder="ابحث باسم المريض"></div>
+    <div class="field"><label>رقم الملف</label><input id="sf_file" placeholder="ابحث برقم الملف"></div>
+    <div class="field"><label>التاريخ</label><input type="date" id="sf_date"></div>
+  </div>`;
+}
+function readSearchParams(){
+  const g = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+  const p = new URLSearchParams();
+  if(g('sf_f')) p.set('patientF', g('sf_f'));
+  if(g('sf_m')) p.set('patientM', g('sf_m'));
+  if(g('sf_file')) p.set('fileNumber', g('sf_file'));
+  if(g('sf_date')) p.set('date', g('sf_date'));
+  return p.toString();
+}
+function attachSearchEvents(reloadFn){
+  ['sf_f','sf_m','sf_file'].forEach(id=>{ const el=document.getElementById(id); if(el) el.addEventListener('input', reloadFn); });
+  const d = document.getElementById('sf_date'); if(d) d.addEventListener('change', reloadFn);
+}
+
+function orStatusBadge(s){
+  const map = {'قيد الانتظار':'pending','مؤكدة':'confirmed','مؤجلة':'postponed','ملغاة':'cancelled'};
+  s = s || 'قيد الانتظار';
+  return `<span class="badge ${map[s]||'pending'}">${s}</span>`;
+}
+function paymentBadge(p){
+  if(!p || p.status==='unpaid') return `<span class="badge unpaid">غير مدفوع</span>`;
+  if(p.status==='partial') return `<span class="badge partial">دفع جزئي</span>`;
+  return `<span class="badge paid">مدفوع بالكامل</span>`;
+}
+
+/* ============== إجراءات موحّدة: تعديل / حذف / إلغاء (تُفحص فعلياً من الخادم) ============== */
+function genericActionsHtml(caseId){
+  return `<button class="action-btn" data-e="${caseId}">تعديل</button>
+          <button class="action-btn warn" data-c="${caseId}">إلغاء</button>
+          <button class="action-btn danger" data-d="${caseId}">حذف</button>`;
+}
+function attachGenericActions(container, reloadFn){
+  container.querySelectorAll('[data-e]').forEach(b=>b.addEventListener('click', ()=>openEditModal(b.dataset.e, reloadFn)));
+  container.querySelectorAll('[data-c]').forEach(b=>b.addEventListener('click', ()=>openCancelModal(b.dataset.c, reloadFn)));
+  container.querySelectorAll('[data-d]').forEach(b=>b.addEventListener('click', async ()=>{
+    if(!confirm('هل أنت متأكد من حذف هذه الحالة نهائياً؟')) return;
+    try{ await api('DELETE', `/api/cases/${b.dataset.d}`); showToast('تم الحذف'); await reloadFn(); }
+    catch(e){ showToast(e.message); }
+  }));
+}
+async function openEditModal(caseId, reloadFn){
+  const cases = await api('GET','/api/cases');
+  const c = cases.find(x=>String(x.id)===String(caseId));
+  if(!c) return;
+  const opTypes = await api('GET','/api/operation-types');
+  openModal(`
+    <h3>تعديل بيانات الحالة — ملف رقم ${c.fileNumber}</h3>
+    <div class="grid2">
+      <div class="field"><label>اسم المريضة</label><input id="e_f" value="${c.patientF||''}"></div>
+      <div class="field"><label>اسم المريض</label><input id="e_m" value="${c.patientM||''}"></div>
+      <div class="field"><label>رقم الملف</label><input id="e_file" value="${c.fileNumber}"></div>
+      <div class="field"><label>التاريخ</label><input type="date" id="e_date" value="${c.date}"></div>
+      <div class="field" style="grid-column:1/-1;"><label>نوع العملية</label>
+        <select id="e_type">${opTypes.map(t=>`<option value="${t.name}" ${t.name===c.operationType?'selected':''}>${t.name}</option>`).join('')}</select>
+      </div>
+      <div class="field" style="grid-column:1/-1;"><label>ملاحظة</label><textarea id="e_note" rows="2">${c.note||''}</textarea></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" id="mCancel">إلغاء</button>
+      <button class="btn-main" id="mSave">حفظ</button>
+    </div>`);
+  document.getElementById('mCancel').addEventListener('click', closeModal);
+  document.getElementById('mSave').addEventListener('click', async ()=>{
+    try{
+      await api('PUT', `/api/cases/${caseId}/edit`, {
+        patientF: document.getElementById('e_f').value.trim(),
+        patientM: document.getElementById('e_m').value.trim(),
+        fileNumber: document.getElementById('e_file').value.trim(),
+        date: document.getElementById('e_date').value,
+        operationType: document.getElementById('e_type').value,
+        note: document.getElementById('e_note').value.trim(),
+      });
+      closeModal(); showToast('تم حفظ التعديلات'); await reloadFn();
+    }catch(e){ showToast(e.message); }
+  });
+}
+async function openCancelModal(caseId, reloadFn){
+  openModal(`
+    <h3>إلغاء العملية</h3>
+    <div class="field"><label>سبب الإلغاء</label><textarea id="c_reason" rows="3"></textarea></div>
+    <div class="modal-actions">
+      <button class="btn-secondary" id="mCancel">رجوع</button>
+      <button class="btn-main" id="mConfirm" style="background:var(--danger);">تأكيد الإلغاء</button>
+    </div>`);
+  document.getElementById('mCancel').addEventListener('click', closeModal);
+  document.getElementById('mConfirm').addEventListener('click', async ()=>{
+    try{
+      await api('POST', `/api/cases/${caseId}/cancel`, { reason: document.getElementById('c_reason').value.trim() });
+      closeModal(); showToast('تم إلغاء العملية'); await reloadFn();
+    }catch(e){ showToast(e.message); }
+  });
+}
+
+/* ============== تسجيل الدخول ============== */
+function renderLogin(errMsg){
+  document.getElementById('app').innerHTML = `
+    <div class="login-wrap"><div class="login-card">
+      <h1>نظام إدارة العمليات</h1>
+      <p class="sub">تسجيل الدخول بحساب الموظف الخاص بك</p>
+      <div class="field"><label>اسم المستخدم</label><input id="loginUser" placeholder="اسم المستخدم"></div>
+      <div class="field"><label>كلمة المرور</label><input id="loginPass" type="password" placeholder="كلمة المرور"></div>
+      <button class="btn-main" id="loginBtn">دخول</button>
+      <div class="error-msg" id="loginErr">${errMsg||''}</div>
+    </div></div>`;
+  const tryLogin = async ()=>{
+    const username = document.getElementById('loginUser').value.trim();
+    const password = document.getElementById('loginPass').value;
+    if(!username || !password) return;
+    try{
+      const user = await api('POST','/api/login',{username,password});
+      state.user = user;
+      renderDashboard();
+    }catch(e){
+      document.getElementById('loginErr').textContent = e.message;
+    }
+  };
+  document.getElementById('loginBtn').addEventListener('click', tryLogin);
+  document.getElementById('loginPass').addEventListener('keydown', e=>{ if(e.key==='Enter') tryLogin(); });
+}
+
+/* ============== الشريط العلوي ============== */
+function renderTopbar(){
+  const d = DEPTS[state.user.department];
+  return `<div class="topbar">
+    <div class="brand"><div class="logo">${d.icon}</div>
+      <div><div class="dept-name">${d.name}</div><div class="dept-sub">${state.user.fullName||state.user.username}</div></div>
+    </div>
+    <div class="top-actions">
+      <button class="logout-btn" id="homeBtn" style="color:var(--primary-dark);border-color:var(--primary);">🏠 الرئيسية</button>
+      <div class="bell-wrap" id="bellWrap">
+        <button class="bell-btn" id="bellBtn">🔔</button>
+        <span class="bell-badge" id="bellBadge" style="display:none;">0</span>
+        <div class="notif-panel" id="notifPanel"></div>
+      </div>
+      <button class="logout-btn" id="logoutBtn">خروج</button>
+    </div>
+  </div>`;
+}
+async function refreshBell(){
+  const list = await api('GET','/api/notifications');
+  const unread = list.filter(n=>!n.is_read).length;
+  const badge = document.getElementById('bellBadge');
+  if(badge){ badge.style.display = unread>0 ? 'flex' : 'none'; badge.textContent = unread>99?'99+':unread; }
+  const panel = document.getElementById('notifPanel');
+  if(panel){
+    panel.innerHTML = list.length ? list.slice(0,30).map(n=>`
+      <div class="notif-item"><div class="t">${n.title}</div><div>${n.message}</div><div class="d">${fmtDateTime(n.created_at)}</div></div>
+    `).join('') : `<div class="empty-state">لا توجد إشعارات</div>`;
+  }
+  return list.length;
+}
+let notifOpen=false, pollTimer=null, lastNotifCount=null;
+function attachTopbarEvents(){
+  document.getElementById('logoutBtn').addEventListener('click', async ()=>{
+    await api('POST','/api/logout'); state.user=null; clearInterval(pollTimer); renderLogin();
+  });
+  document.getElementById('homeBtn').addEventListener('click', renderDashboard);
+  const bellBtn = document.getElementById('bellBtn'), panel = document.getElementById('notifPanel');
+  bellBtn.addEventListener('click', async ()=>{
+    notifOpen = !notifOpen; panel.classList.toggle('open', notifOpen);
+    if(notifOpen){ await api('POST','/api/notifications/mark-read'); await refreshBell(); }
+  });
+  document.addEventListener('click', e=>{
+    if(!document.getElementById('bellWrap').contains(e.target)){ notifOpen=false; panel.classList.remove('open'); }
+  });
+  if(pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(async ()=>{
+    const list = await api('GET','/api/notifications');
+    if(lastNotifCount!==null && list.length>lastNotifCount) showToast(list[0].message);
+    lastNotifCount = list.length;
+    await refreshBell();
+  }, 6000);
+}
+
+/* ============== لوحة العيادة ============== */
+async function renderClinicDashboard(){
+  const opTypes = await api('GET','/api/operation-types');
+  return `<div class="main-wrap">
+    <div class="card"><h2>حجز عملية جديدة</h2>
+      <form id="bookingForm">
+        <div class="grid2">
+          <div class="field"><label>اسم المريضة</label><input id="f_f"></div>
+          <div class="field"><label>اسم المريض</label><input id="f_m"></div>
+          <div class="field"><label>رقم الملف *</label><input id="f_file" required></div>
+          <div class="field"><label>التاريخ *</label><input type="date" id="f_date" required value="${todayStr()}"></div>
+          <div class="field" style="grid-column:1/-1;"><label>نوع العملية *</label>
+            <select id="f_type" required><option value="">-- اختر --</option>${opTypes.map(t=>`<option value="${t.name}">${t.name}</option>`).join('')}</select>
+          </div>
+          <div class="field" style="grid-column:1/-1;"><label>ملاحظة</label><textarea id="f_note" rows="3"></textarea></div>
+        </div>
+        <button type="submit" class="btn-main">حفظ الحجز وإرسال الإشعارات</button>
+        <div class="error-msg" id="bookErr"></div>
+      </form>
+    </div>
+    <div class="card"><h2>كل الحجوزات</h2>${renderSearchBar()}<div id="list" class="loading">جارِ التحميل...</div></div>
+  </div>`;
+}
+async function loadClinicList(){
+  const cases = await api('GET','/api/cases?'+readSearchParams());
+  const el = document.getElementById('list');
+  if(!cases.length){ el.innerHTML = `<div class="empty-state">لا توجد نتائج</div>`; return; }
+  el.innerHTML = `<table><thead><tr><th>رقم الملف</th><th>الاسم</th><th>نوع العملية</th><th>التاريخ</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+    <tbody>${cases.map(c=>`<tr><td>${c.fileNumber}</td><td>${c.patientF||c.patientM||'-'}</td><td>${c.operationType}</td><td>${c.date}</td><td>${orStatusBadge(c.orStatus)}</td><td>${genericActionsHtml(c.id)}</td></tr>`).join('')}</tbody></table>`;
+  attachGenericActions(el, loadClinicList);
+}
+function attachClinicEvents(){
+  attachSearchEvents(loadClinicList);
+  document.getElementById('bookingForm').addEventListener('submit', async e=>{
+    e.preventDefault();
+    const errEl = document.getElementById('bookErr'); errEl.textContent='';
+    const data = { patientF:f_f.value.trim(), patientM:f_m.value.trim(), fileNumber:f_file.value.trim(), date:f_date.value, operationType:f_type.value, note:f_note.value.trim() };
+    if(!data.fileNumber || !data.date || !data.operationType){ errEl.textContent='الرجاء تعبئة الحقول الإلزامية'; return; }
+    try{ await api('POST','/api/cases', data); e.target.reset(); f_date.value = todayStr(); showToast('تم حفظ الحجز'); await loadClinicList(); }
+    catch(err){ errEl.textContent = err.message; }
+  });
+}
+
+/* ============== لوحة الحسابات ============== */
+function renderAccountsDashboard(){
+  return `<div class="main-wrap"><div class="card"><h2>الحالات الواردة</h2>${renderSearchBar()}<div id="list" class="loading">جارِ التحميل...</div></div></div>`;
+}
+async function loadAccountsList(){
+  const cases = await api('GET','/api/cases?'+readSearchParams());
+  const el = document.getElementById('list');
+  if(!cases.length){ el.innerHTML = `<div class="empty-state">لا توجد نتائج</div>`; return; }
+  el.innerHTML = `<table><thead><tr><th>رقم الملف</th><th>الاسم</th><th>نوع العملية</th><th>التاريخ</th><th>حالة الدفع</th><th>الدفع</th><th>إجراءات</th></tr></thead>
+    <tbody>${cases.map(c=>`<tr><td>${c.fileNumber}</td><td>${c.patientF||c.patientM||'-'}</td><td>${c.operationType}</td><td>${c.date}</td><td>${paymentBadge(c.payment)}</td>
+    <td><button class="action-btn primary" data-p="${c.id}">تسجيل/تعديل الدفع</button></td><td>${genericActionsHtml(c.id)}</td></tr>`).join('')}</tbody></table>`;
+  el.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click', ()=>openPaymentModal(b.dataset.p, cases)));
+  attachGenericActions(el, loadAccountsList);
+}
+function openPaymentModal(caseId, cases){
+  const c = cases.find(x=>String(x.id)===String(caseId)); if(!c) return;
+  const p = c.payment || {};
+  openModal(`
+    <h3>تسجيل الدفع — ملف ${c.fileNumber}</h3>
+    <div class="field"><label>حالة الدفع</label>
+      <select id="p_status">
+        <option value="unpaid" ${p.status==='unpaid'?'selected':''}>غير مدفوع</option>
+        <option value="partial" ${p.status==='partial'?'selected':''}>دفع جزئي</option>
+        <option value="paid" ${p.status==='paid'?'selected':''}>مدفوع بالكامل</option>
+      </select>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>المبلغ</label><input type="number" id="p_amount" value="${p.amount||''}"></div>
+      <div class="field"><label>الخصم</label><input type="number" id="p_discount" value="${p.discount||''}"></div>
+      <div class="field"><label>التأمين</label><input id="p_ins" value="${p.insurance||''}"></div>
+      <div class="field"><label>رقم الإيصال</label><input id="p_receipt" value="${p.receiptNumber||''}"></div>
+    </div>
+    <div class="field"><label>ملاحظات</label><textarea id="p_notes" rows="2">${p.notes||''}</textarea></div>
+    <div class="modal-actions"><button class="btn-secondary" id="mCancel">إلغاء</button><button class="btn-main" id="mSave">حفظ</button></div>`);
+  document.getElementById('mCancel').addEventListener('click', closeModal);
+  document.getElementById('mSave').addEventListener('click', async ()=>{
+    try{
+      await api('POST', `/api/cases/${caseId}/payment`, {
+        status:p_status.value, amount:p_amount.value, discount:p_discount.value, insurance:p_ins.value, receiptNumber:p_receipt.value, notes:p_notes.value,
+      });
+      closeModal(); showToast('تم حفظ بيانات الدفع'); await loadAccountsList();
+    }catch(e){ showToast(e.message); }
+  });
+}
+
+/* ============== لوحة صالة العمليات ============== */
+function renderORDashboard(){
+  return `<div class="main-wrap"><div class="card"><h2>الحالات الواردة</h2>${renderSearchBar()}<div id="list" class="loading">جارِ التحميل...</div></div></div>`;
+}
+async function loadORList(){
+  const cases = await api('GET','/api/cases?'+readSearchParams());
+  const el = document.getElementById('list');
+  if(!cases.length){ el.innerHTML = `<div class="empty-state">لا توجد نتائج</div>`; return; }
+  el.innerHTML = `<table><thead><tr><th>رقم الملف</th><th>الاسم</th><th>نوع العملية</th><th>التاريخ</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+    <tbody>${cases.map(c=>`<tr><td>${c.fileNumber}</td><td>${c.patientF||c.patientM||'-'}</td><td>${c.operationType}</td><td>${c.orNewDate||c.date}</td><td>${orStatusBadge(c.orStatus)}</td>
+    <td>${c.orStatus!=='مؤكدة'&&c.orStatus!=='ملغاة'?`<button class="action-btn primary" data-conf="${c.id}">تأكيد الاستلام</button>`:''}${genericActionsHtml(c.id)}</td></tr>`).join('')}</tbody></table>`;
+  el.querySelectorAll('[data-conf]').forEach(b=>b.addEventListener('click', async ()=>{
+    try{ await api('POST', `/api/cases/${b.dataset.conf}/or-confirm`); showToast('تم تأكيد الاستلام'); await loadORList(); }
+    catch(e){ showToast(e.message); }
+  }));
+  attachGenericActions(el, loadORList);
+}
+
+/* ============== لوحة مختبر الأجنة ============== */
+function renderLabDashboard(){
+  return `<div class="main-wrap"><div class="card"><h2>الحالات الواردة</h2>${renderSearchBar()}<div id="list" class="loading">جارِ التحميل...</div></div></div>`;
+}
+async function loadLabList(){
+  const [cases, opTypes] = await Promise.all([api('GET','/api/cases?'+readSearchParams()), api('GET','/api/operation-types')]);
+  const needSet = new Set(opTypes.filter(t=>t.requires_lab_confirm).map(t=>t.name));
+  const el = document.getElementById('list');
+  if(!cases.length){ el.innerHTML = `<div class="empty-state">لا توجد نتائج</div>`; return; }
+  el.innerHTML = `<table><thead><tr><th>رقم الملف</th><th>الاسم</th><th>نوع العملية</th><th>التاريخ</th><th>ملاحظة</th><th>المختبر</th><th>إجراءات</th></tr></thead>
+    <tbody>${cases.map(c=>{
+      let cell = '<span style="color:var(--muted);font-size:12px;">لا يتطلب</span>';
+      if(needSet.has(c.operationType)) cell = c.labConfirmed ? `<span class="badge confirmed">تم التأكيد</span>` : `<button class="action-btn primary" data-lc="${c.id}">تأكيد العملية</button>`;
+      return `<tr><td>${c.fileNumber}</td><td>${c.patientF||c.patientM||'-'}</td><td>${c.operationType}</td><td>${c.date}</td><td>${c.note||'-'}</td><td>${cell}</td><td>${genericActionsHtml(c.id)}</td></tr>`;
+    }).join('')}</tbody></table>`;
+  el.querySelectorAll('[data-lc]').forEach(b=>b.addEventListener('click', async ()=>{
+    try{ await api('POST', `/api/cases/${b.dataset.lc}/lab-confirm`); showToast('تم تأكيد العملية'); await loadLabList(); }
+    catch(e){ showToast(e.message); }
+  }));
+  attachGenericActions(el, loadLabList);
+}
+
+/* ============== لوحة الإدارة ============== */
+function renderAdminDashboard(){
+  return `<div class="main-wrap"><div class="card">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="cases">جميع الحالات</button>
+      <button class="tab-btn" data-tab="reports">التقارير</button>
+      <button class="tab-btn" data-tab="users">الموظفون</button>
+      <button class="tab-btn" data-tab="permissions">الصلاحيات</button>
+      <button class="tab-btn" data-tab="opTypes">أنواع العمليات</button>
+      <button class="tab-btn" data-tab="audit">سجل التدقيق</button>
+    </div>
+    <div id="adminContent"></div>
+  </div></div>`;
+}
+function attachAdminEvents(){
+  document.querySelectorAll('.tab-btn').forEach(b=>b.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab-btn').forEach(x=>x.classList.remove('active')); b.classList.add('active'); showAdminTab(b.dataset.tab);
+  }));
+  showAdminTab('cases');
+}
+async function showAdminTab(tab){
+  const el = document.getElementById('adminContent');
+  if(tab==='cases'){
+    el.innerHTML = `${renderSearchBar()}<div id="list" class="loading">جارِ التحميل...</div>`;
+    attachSearchEvents(loadAdminCasesList); await loadAdminCasesList();
+  } else if(tab==='reports'){
+    el.innerHTML = `<div class="period-controls">
+      <button class="action-btn primary" data-p="daily">يومي</button><button class="action-btn" data-p="weekly">أسبوعي</button>
+      <button class="action-btn" data-p="monthly">شهري</button><button class="action-btn" id="printBtn" style="margin-inline-start:auto;">🖨️ طباعة</button>
+    </div><div id="reportOut"></div>`;
+    el.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click', ()=>{ el.querySelectorAll('[data-p]').forEach(x=>x.classList.remove('primary')); b.classList.add('primary'); loadReport(b.dataset.p); }));
+    document.getElementById('printBtn').addEventListener('click', ()=>window.print());
+    await loadReport('daily');
+  } else if(tab==='users'){ el.innerHTML = `<div id="usersOut" class="loading">جارِ التحميل...</div>`; await loadUsersTab(); }
+  else if(tab==='permissions'){ el.innerHTML = `<div id="permsOut" class="loading">جارِ التحميل...</div>`; await loadPermsTab(); }
+  else if(tab==='opTypes'){
+    el.innerHTML = `<div class="card" style="padding:16px;"><h3 style="margin-top:0;">إضافة نوع عملية</h3>
+      <div class="grid2">
+        <div class="field"><label>اسم العملية</label><input id="newOpName"></div>
+        <div class="field" style="display:flex;align-items:flex-end;"><label style="display:flex;gap:6px;align-items:center;margin:0;"><input type="checkbox" id="newOpLab" style="width:auto;">يتطلب تأكيد المختبر</label></div>
+      </div>
+      <button class="btn-main" id="addOpBtn" style="width:auto;padding:10px 18px;">إضافة</button>
+    </div><div id="opsOut" class="loading">جارِ التحميل...</div>`;
+    document.getElementById('addOpBtn').addEventListener('click', async ()=>{
+      if(!newOpName.value.trim()) return showToast('أدخل اسم العملية');
+      try{ await api('POST','/api/operation-types', {name:newOpName.value.trim(), requiresLabConfirm:newOpLab.checked}); showToast('تمت الإضافة'); await loadOpsTab(); }
+      catch(e){ showToast(e.message); }
+    });
+    await loadOpsTab();
+  } else if(tab==='audit'){ el.innerHTML = `<div id="auditOut" class="loading">جارِ التحميل...</div>`; await loadAuditTab(); }
+}
+async function loadAdminCasesList(){
+  const cases = await api('GET','/api/cases?'+readSearchParams());
+  const el = document.getElementById('list');
+  if(!cases.length){ el.innerHTML = `<div class="empty-state">لا توجد نتائج</div>`; return; }
+  el.innerHTML = `<table><thead><tr><th>رقم الملف</th><th>الاسم</th><th>نوع العملية</th><th>التاريخ</th><th>الحالة</th><th>الدفع</th><th>إجراءات</th></tr></thead>
+    <tbody>${cases.map(c=>`<tr><td>${c.fileNumber}</td><td>${c.patientF||c.patientM||'-'}</td><td>${c.operationType}</td><td>${c.orNewDate||c.date}</td><td>${orStatusBadge(c.orStatus)}</td><td>${paymentBadge(c.payment)}</td><td>${genericActionsHtml(c.id)}</td></tr>`).join('')}</tbody></table>`;
+  attachGenericActions(el, loadAdminCasesList);
+}
+async function loadReport(period){
+  const r = await api('GET', `/api/reports?period=${period}`);
+  const el = document.getElementById('reportOut');
+  el.innerHTML = `<h2 style="margin-top:0;">التقرير — من ${r.startDate} إلى ${r.endDate}</h2>
+    <div class="stat-grid">
+      <div class="stat-card"><div class="num">${r.total}</div><div class="lbl">إجمالي الحجوزات</div></div>
+      <div class="stat-card"><div class="num">${r.confirmed}</div><div class="lbl">مؤكدة</div></div>
+      <div class="stat-card"><div class="num">${r.cancelled}</div><div class="lbl">ملغاة</div></div>
+      <div class="stat-card"><div class="num">${r.pending}</div><div class="lbl">قيد الانتظار</div></div>
+    </div>
+    <h3>الملخص المالي</h3>
+    <div class="stat-grid">
+      <div class="stat-card"><div class="num">${r.totalAmount}</div><div class="lbl">إجمالي المحصّل</div></div>
+      <div class="stat-card"><div class="num">${r.totalDiscount}</div><div class="lbl">إجمالي الخصومات</div></div>
+      <div class="stat-card"><div class="num">${r.paidFull}</div><div class="lbl">مدفوعة بالكامل</div></div>
+      <div class="stat-card"><div class="num">${r.paidPartial}/${r.unpaid}</div><div class="lbl">جزئي/غير مدفوع</div></div>
+    </div>
+    <h3>تفاصيل الحالات</h3>
+    ${r.total ? `<table><thead><tr><th>رقم الملف</th><th>الاسم</th><th>نوع العملية</th><th>التاريخ</th><th>الحالة</th><th>الدفع</th></tr></thead>
+    <tbody>${r.cases.map(c=>`<tr><td>${c.fileNumber}</td><td>${c.patientF||c.patientM||'-'}</td><td>${c.operationType}</td><td>${c.date}</td><td>${orStatusBadge(c.orStatus)}</td><td>${paymentBadge(c.payment)}</td></tr>`).join('')}</tbody></table>` : `<div class="empty-state">لا توجد حالات ضمن هذه الفترة</div>`}`;
+}
+async function loadUsersTab(){
+  const employees = await api('GET','/api/employees');
+  const el = document.getElementById('usersOut');
+  el.innerHTML = `
+    <div class="card" style="padding:16px;margin-bottom:16px;">
+      <h3 style="margin-top:0;">إضافة موظف جديد</h3>
+      <div class="grid2">
+        <div class="field"><label>اسم المستخدم</label><input id="nu_user"></div>
+        <div class="field"><label>الاسم الكامل</label><input id="nu_name"></div>
+        <div class="field"><label>كلمة المرور (6 أحرف على الأقل)</label><input id="nu_pass" type="password"></div>
+        <div class="field"><label>القسم</label><select id="nu_dept">${Object.entries(DEPTS).map(([k,d])=>`<option value="${k}">${d.name}</option>`).join('')}</select></div>
+      </div>
+      <button class="btn-main" id="addUserBtn" style="width:auto;padding:10px 18px;">إضافة الموظف</button>
+    </div>
+    <table><thead><tr><th>اسم المستخدم</th><th>الاسم</th><th>القسم</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+    <tbody>${employees.map(u=>`<tr>
+      <td>${u.username}</td><td>${u.full_name||'-'}</td><td>${DEPTS[u.department]?DEPTS[u.department].name:u.department}</td>
+      <td>${u.active?'<span class="badge confirmed">نشط</span>':'<span class="badge cancelled">معطّل</span>'}</td>
+      <td>
+        <button class="action-btn" data-toggle="${u.id}" data-active="${u.active}">${u.active?'تعطيل':'تفعيل'}</button>
+        <button class="action-btn primary" data-resetpw="${u.id}">تغيير كلمة المرور</button>
+        <button class="action-btn danger" data-deluser="${u.id}">حذف</button>
+      </td>
+    </tr>`).join('')}</tbody></table>`;
+  document.getElementById('addUserBtn').addEventListener('click', async ()=>{
+    try{
+      await api('POST','/api/employees', {username:nu_user.value.trim(), password:nu_pass.value, fullName:nu_name.value.trim(), department:nu_dept.value});
+      showToast('تمت إضافة الموظف'); await loadUsersTab();
+    }catch(e){ showToast(e.message); }
+  });
+  el.querySelectorAll('[data-toggle]').forEach(b=>b.addEventListener('click', async ()=>{
+    try{ await api('PUT', `/api/employees/${b.dataset.toggle}`, {active: b.dataset.active==='0'}); await loadUsersTab(); }
+    catch(e){ showToast(e.message); }
+  }));
+  el.querySelectorAll('[data-deluser]').forEach(b=>b.addEventListener('click', async ()=>{
+    if(!confirm('حذف هذا الموظف نهائياً؟')) return;
+    try{ await api('DELETE', `/api/employees/${b.dataset.deluser}`); showToast('تم الحذف'); await loadUsersTab(); }
+    catch(e){ showToast(e.message); }
+  }));
+  el.querySelectorAll('[data-resetpw]').forEach(b=>b.addEventListener('click', ()=>{
+    openModal(`<h3>تغيير كلمة المرور</h3><div class="field"><label>كلمة المرور الجديدة</label><input type="password" id="rp_pass"></div>
+      <div class="modal-actions"><button class="btn-secondary" id="mCancel">إلغاء</button><button class="btn-main" id="mSave">حفظ</button></div>`);
+    document.getElementById('mCancel').addEventListener('click', closeModal);
+    document.getElementById('mSave').addEventListener('click', async ()=>{
+      try{ await api('PUT', `/api/employees/${b.dataset.resetpw}`, {password: document.getElementById('rp_pass').value}); closeModal(); showToast('تم تغيير كلمة المرور'); }
+      catch(e){ showToast(e.message); }
+    });
+  }));
+}
+async function loadPermsTab(){
+  const settings = await api('GET','/api/dept-settings');
+  const el = document.getElementById('permsOut');
+  const labels = [['can_edit','تعديل بيانات الحالة'],['can_delete','حذف الحالة'],['can_cancel','إلغاء العملية']];
+  el.innerHTML = `<div class="empty-state" style="text-align:right;padding:0 0 16px;">هذه الصلاحيات (تعديل/حذف/إلغاء) تُمنح أو تُحجب من الإدارة فقط، وتُفرض فعلياً من الخادم.</div>
+    ${settings.filter(s=>s.department!=='admin').map(s=>`
+      <div class="card" style="padding:16px;margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+          <b>${DEPTS[s.department].icon} ${DEPTS[s.department].name}</b>
+          <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:0;"><input type="checkbox" data-en="${s.department}" ${s.enabled?'checked':''} style="width:auto;">القسم مفعّل</label>
+        </div>
+        <div style="display:flex;gap:18px;flex-wrap:wrap;">
+          ${labels.map(([f,l])=>`<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:0;"><input type="checkbox" data-perm="${s.department}:${f}" ${s[f]?'checked':''} style="width:auto;">${l}</label>`).join('')}
+        </div>
+      </div>`).join('')}`;
+  el.querySelectorAll('[data-en]').forEach(cb=>cb.addEventListener('change', async ()=>{
+    try{ await api('PUT', `/api/dept-settings/${cb.dataset.en}`, {enabled: cb.checked}); showToast('تم التحديث'); }catch(e){ showToast(e.message); }
+  }));
+  el.querySelectorAll('[data-perm]').forEach(cb=>cb.addEventListener('change', async ()=>{
+    const [dept, field] = cb.dataset.perm.split(':');
+    const key = field==='can_edit'?'canEdit':field==='can_delete'?'canDelete':'canCancel';
+    try{ await api('PUT', `/api/dept-settings/${dept}`, {[key]: cb.checked}); showToast('تم تحديث الصلاحية'); }catch(e){ showToast(e.message); }
+  }));
+}
+async function loadOpsTab(){
+  const list = await api('GET','/api/operation-types');
+  const el = document.getElementById('opsOut');
+  el.innerHTML = list.length ? `<table><thead><tr><th>الاسم</th><th>يتطلب تأكيد المختبر؟</th><th></th></tr></thead>
+    <tbody>${list.map(t=>`<tr><td>${t.name}</td><td>${t.requires_lab_confirm?'<span class="badge confirmed">نعم</span>':'<span class="badge pending">لا</span>'}</td><td><button class="action-btn danger" data-delop="${t.id}">حذف</button></td></tr>`).join('')}</tbody></table>` : `<div class="empty-state">لا توجد أنواع بعد</div>`;
+  el.querySelectorAll('[data-delop]').forEach(b=>b.addEventListener('click', async ()=>{
+    if(!confirm('حذف نوع العملية؟')) return;
+    try{ await api('DELETE', `/api/operation-types/${b.dataset.delop}`); await loadOpsTab(); }catch(e){ showToast(e.message); }
+  }));
+}
+async function loadAuditTab(){
+  const rows = await api('GET','/api/audit-log');
+  document.getElementById('auditOut').innerHTML = `<table><thead><tr><th>الوقت</th><th>المستخدم</th><th>القسم</th><th>الإجراء</th><th>الهدف</th></tr></thead>
+    <tbody>${rows.map(r=>`<tr><td>${r.created_at}</td><td>${r.username||'-'}</td><td>${r.department?DEPTS[r.department]?.name||r.department:'-'}</td><td>${r.action}</td><td>${r.target||'-'}</td></tr>`).join('')}</tbody></table>`;
+}
+
+/* ============== المُشغّل الرئيسي ============== */
+async function renderDashboard(){
+  const app = document.getElementById('app');
+  let body = '';
+  if(state.user.department==='clinic') body = await renderClinicDashboard();
+  else if(state.user.department==='accounts') body = renderAccountsDashboard();
+  else if(state.user.department==='or') body = renderORDashboard();
+  else if(state.user.department==='lab') body = renderLabDashboard();
+  else body = renderAdminDashboard();
+  app.innerHTML = renderTopbar() + body;
+  attachTopbarEvents();
+  await refreshBell();
+  lastNotifCount = (await api('GET','/api/notifications')).length;
+
+  if(state.user.department==='clinic'){ attachClinicEvents(); await loadClinicList(); }
+  else if(state.user.department==='accounts'){ attachSearchEvents(loadAccountsList); await loadAccountsList(); }
+  else if(state.user.department==='or'){ attachSearchEvents(loadORList); await loadORList(); }
+  else if(state.user.department==='lab'){ attachSearchEvents(loadLabList); await loadLabList(); }
+  else { attachAdminEvents(); }
+}
+
+/* ============== بدء التطبيق: التحقق إن كانت هناك جلسة دخول فعّالة مسبقاً ============== */
+(async function init(){
+  try{
+    const me = await api('GET','/api/me');
+    state.user = me;
+    renderDashboard();
+  }catch(e){
+    renderLogin();
+  }
+})();
+</script>
+</body>
+</html>

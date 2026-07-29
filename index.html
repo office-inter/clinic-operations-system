@@ -1,0 +1,114 @@
+// db.js — تهيئة قاعدة البيانات (SQLite) وإنشاء الجداول إن لم تكن موجودة
+const path = require('path');
+const Database = require('better-sqlite3');
+const bcrypt = require('bcryptjs');
+
+// مسار ملف قاعدة البيانات — يمكن تغييره عبر متغير بيئة DB_PATH
+// (على Render مثلاً يُفضّل توجيهه لمجلد القرص الدائم /data)
+const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'data.sqlite');
+const db = new Database(DB_PATH);
+db.pragma('journal_mode = WAL');
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS employees (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  username TEXT UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,
+  full_name TEXT,
+  department TEXT NOT NULL,
+  active INTEGER DEFAULT 1,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS dept_settings (
+  department TEXT PRIMARY KEY,
+  enabled INTEGER DEFAULT 1,
+  can_edit INTEGER DEFAULT 1,
+  can_delete INTEGER DEFAULT 0,
+  can_cancel INTEGER DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS operation_types (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  requires_lab_confirm INTEGER DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS cases (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  patient_f TEXT,
+  patient_m TEXT,
+  file_number TEXT NOT NULL,
+  date TEXT NOT NULL,
+  operation_type TEXT NOT NULL,
+  note TEXT,
+  or_status TEXT DEFAULT 'قيد الانتظار',
+  or_new_date TEXT,
+  or_note TEXT,
+  lab_confirmed INTEGER DEFAULT 0,
+  lab_confirmed_at TEXT,
+  payment_status TEXT DEFAULT 'unpaid',
+  payment_amount REAL DEFAULT 0,
+  payment_discount REAL DEFAULT 0,
+  payment_insurance TEXT,
+  payment_receipt TEXT,
+  payment_notes TEXT,
+  created_by TEXT,
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  department TEXT NOT NULL,
+  case_id INTEGER,
+  title TEXT,
+  message TEXT,
+  is_read INTEGER DEFAULT 0,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS audit_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  username TEXT,
+  department TEXT,
+  action TEXT,
+  target TEXT,
+  details TEXT,
+  ip TEXT,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+`);
+
+// إعدادات افتراضية للأقسام (تُنشأ مرة واحدة فقط)
+const DEPTS = ['clinic', 'accounts', 'or', 'lab', 'admin'];
+const insertDeptStmt = db.prepare(`INSERT OR IGNORE INTO dept_settings (department, enabled, can_edit, can_delete, can_cancel) VALUES (?,1,1,0,0)`);
+DEPTS.forEach(d => insertDeptStmt.run(d));
+
+// أنواع عمليات افتراضية إن كانت القائمة فارغة
+const opCount = db.prepare('SELECT COUNT(*) c FROM operation_types').get().c;
+if (opCount === 0) {
+  const insertOp = db.prepare('INSERT INTO operation_types (name, requires_lab_confirm) VALUES (?,?)');
+  insertOp.run('تلقيح صناعي', 0);
+  insertOp.run('أطفال أنابيب', 0);
+  insertOp.run('سحب بويضات', 1);
+  insertOp.run('إرجاع أجنة', 1);
+}
+
+// إنشاء حساب المدير الأول تلقائياً من متغيرات البيئة (مرة واحدة فقط، وبكلمة مرور مشفّرة)
+// هذا يمنع وضع أي كلمة مرور داخل الكود نفسه أو داخل مستودع GitHub
+const adminCount = db.prepare(`SELECT COUNT(*) c FROM employees WHERE department='admin'`).get().c;
+if (adminCount === 0) {
+  const initUser = process.env.INITIAL_ADMIN_USERNAME || 'admin';
+  const initPass = process.env.INITIAL_ADMIN_PASSWORD;
+  if (initPass) {
+    const hash = bcrypt.hashSync(initPass, 10);
+    db.prepare(`INSERT INTO employees (username, password_hash, full_name, department, active) VALUES (?,?,?,?,1)`)
+      .run(initUser, hash, 'مدير النظام', 'admin');
+    console.log(`✔ تم إنشاء حساب المدير الأول: ${initUser}`);
+  } else {
+    console.warn('⚠ تحذير: لا يوجد حساب مدير بعد، ولم يتم ضبط INITIAL_ADMIN_PASSWORD في متغيرات البيئة. أضِفه ثم أعد تشغيل الخادم.');
+  }
+}
+
+module.exports = db;
